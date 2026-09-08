@@ -5,8 +5,7 @@
 فارسی و انگلیسی است. این برنامه با Next.js و TypeScript ساخته شده و مستقیماً
 به `Pars RAG API` متصل می‌شود.
 
-> این نسخه عمداً **تک‌کاربره و بدون login** است. برای انتشار عمومی حتماً در
-> reverse proxy یا لایهٔ استقرار، authentication و TLS اضافه کنید.
+این نسخه عمداً **تک‌کاربره و بدون login** است.
 
 ## امکانات
 
@@ -43,11 +42,11 @@ flowchart LR
 2. یک نمونهٔ آماده و در حال اجرای `Pars RAG API`
 3. دسترسی مرورگر به آدرس API، به‌طور پیش‌فرض `http://127.0.0.1:8000`
 
-برای راه‌اندازی backend، در مخزن `six-figure-rag-api` راهنمای اصلی و
+برای راه‌اندازی backend، در مخزن `pars-rag-api` راهنمای اصلی و
 `docs/SETUP_FA.md` را دنبال کنید. مسیر سریع ویندوز:
 
 ```powershell
-cd ..\six-figure-rag-api
+cd ..\pars-rag-api
 py -3.12 scripts/bootstrap.py --profile standard --models required
 docker compose up -d redis
 .\scripts\run.ps1 -Mode oracle
@@ -66,7 +65,7 @@ docker compose up -d redis
 
 ```powershell
 git clone https://github.com/Mancity1383/pars-rag-web.git
-cd six-figure-rag-web
+cd pars-rag-web
 Copy-Item .env.sample .env.local
 npm ci
 npm run dev
@@ -125,7 +124,7 @@ backend اضافه و API را restart کنید. در production از wildcard �
 هستند؛ backend محدودیت pixel را نیز مستقل بررسی می‌کند. هر تغییر این محدودیت‌ها
 باید هم‌زمان در UI و تنظیمات backend اعمال شود.
 
-## فرمان‌های توسعه و انتشار
+## فرمان‌های توسعه و اجرا
 
 | فرمان | کاربرد |
 |---|---|
@@ -135,14 +134,6 @@ backend اضافه و API را restart کنید. در production از wildcard �
 | `npm run check` | اجرای lint و type-check |
 | `npm run build` | ساخت production و کنترل خطاهای build |
 | `npm start` | اجرای build تولیدشده |
-
-پیش از push:
-
-```powershell
-npm ci
-npm run check
-npm run build
-```
 
 ## اجرای production بدون Docker
 
@@ -218,16 +209,6 @@ conversation را دوباره می‌خواند.
 
 فرآیند `npm run dev` را متوقف و دوباره اجرا کنید. برای production باید
 `npm run build` یا `docker build` نیز تکرار شود.
-
-## امنیت و آماده‌سازی GitHub
-
-- `.env.local`، `.env`، build output و `node_modules` را commit نکنید.
-- هیچ secret یا database credentialای را با پیشوند `NEXT_PUBLIC_` قرار ندهید.
-- این UI authentication داخلی ندارد؛ آن را بدون لایهٔ محافظ روی اینترنت عمومی
-  قرار ندهید.
-- URL backend را روی HTTPS تنظیم کنید تا مرورگر در صفحهٔ HTTPS درخواست mixed
-  content را مسدود نکند.
-- پیش از پذیرش مشارکت یا استفادهٔ عمومی، یک LICENSE مناسب به مخزن اضافه کنید.
 
 ## فناوری‌ها
 
