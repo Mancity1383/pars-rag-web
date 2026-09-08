@@ -65,7 +65,7 @@ docker compose up -d redis
 در PowerShell:
 
 ```powershell
-git clone <YOUR-FRONTEND-REPOSITORY-URL>
+git clone https://github.com/Mancity1383/pars-rag-web.git
 cd six-figure-rag-web
 Copy-Item .env.sample .env.local
 npm ci
