@@ -38,16 +38,17 @@ flowchart LR
 
 ## پیش‌نیازها
 
-1. **Node.js 20.9 یا جدیدتر** و npm 10 یا جدیدتر
+1. **Node.js 24.20.0 LTS** و npm 11.19.x
 2. یک نمونهٔ آماده و در حال اجرای `Pars RAG API`
 3. دسترسی مرورگر به آدرس API، به‌طور پیش‌فرض `http://127.0.0.1:8000`
 
-برای راه‌اندازی backend، در مخزن `pars-rag-api` راهنمای اصلی و
-`docs/SETUP_FA.md` را دنبال کنید. مسیر سریع ویندوز:
+برای راه‌اندازی backend و مسیر کامل CPU/RTX 4060،
+[راهنمای نصب صفر تا صد API](https://github.com/Mancity1383/pars-rag-api/blob/main/docs/SETUP_FA.md)
+را دنبال کنید. مسیر سریع ویندوز:
 
 ```powershell
 cd ..\pars-rag-api
-py -3.12 scripts/bootstrap.py --profile standard --models required
+py -3.12 scripts/bootstrap.py --profile dev --models all
 docker compose up -d redis
 .\scripts\run.ps1 -Mode oracle
 .\scripts\run.ps1 -Mode api -Reload
