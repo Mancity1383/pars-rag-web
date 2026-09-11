@@ -39,6 +39,10 @@ export default function ProjectChatPage({ params }: ProjectChatPageProps) {
   // Ref to track first token
   const firstTokenRef = useRef(true);
 
+  const handleStopGeneration = () => {
+    abortControllerRef.current?.abort();
+  };
+
   // Send message function with streaming
   const handleSendMessage = async (content: string) => {
     if (!currentChatData) {
@@ -261,6 +265,31 @@ export default function ProjectChatPage({ params }: ProjectChatPageProps) {
     } catch (err) {
       // Don't show error if it was an abort
       if (err instanceof Error && err.name === "AbortError") {
+        try {
+          const refreshed = await apiClient.get<ChatWithMessages>(
+            `/api/chats/${chatId}`,
+          );
+          setCurrentChatData(refreshed.data);
+        } catch {
+          setCurrentChatData((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  messages: prev.messages.filter(
+                    (message) => !message.id.startsWith("temp-"),
+                  ),
+                }
+              : prev,
+          );
+        }
+        setPipelineStages((previous) => [
+          ...previous,
+          {
+            stage: "cancelled",
+            label: "Generation stopped",
+            status: "failed",
+          },
+        ]);
         return;
       }
 
@@ -333,6 +362,7 @@ export default function ProjectChatPage({ params }: ProjectChatPageProps) {
       chat={currentChatData}
       projectId={projectId}
       onSendMessage={handleSendMessage}
+      onStop={handleStopGeneration}
       isLoading={isMessageSending}
       error={sendMessageError}
       onDismissError={() => setSendMessageError(null)}

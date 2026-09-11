@@ -1,9 +1,25 @@
-import { MessageSquare, Plus, AlertCircle, Trash2 } from "lucide-react";
-import { Project, Chat } from "@/lib/types";
+"use client";
+
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpDown,
+  FileStack,
+  MessageSquare,
+  Plus,
+  Search,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+
+import type { Chat, Project } from "@/lib/types";
 
 interface ConversationsListProps {
   project: Project;
   conversations: Chat[];
+  documentCount: number;
   error: string | null;
   loading: boolean;
   onCreateNewChat: () => void;
@@ -11,148 +27,191 @@ interface ConversationsListProps {
   onDeleteChat: (chatId: string) => void;
 }
 
+function formatDate(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
 export function ConversationsList({
   project,
   conversations,
+  documentCount,
   error,
   loading,
   onCreateNewChat,
   onChatClick,
   onDeleteChat,
 }: ConversationsListProps) {
-  const hasConversations = conversations.length > 0;
+  const [search, setSearch] = useState("");
+  const [oldestFirst, setOldestFirst] = useState(false);
+
+  const visibleConversations = useMemo(() => {
+    const needle = search.trim().toLocaleLowerCase();
+    return [...conversations]
+      .filter((chat) => !needle || chat.title.toLocaleLowerCase().includes(needle))
+      .sort((left, right) => {
+        const delta = new Date(right.created_at).getTime() - new Date(left.created_at).getTime();
+        return oldestFirst ? -delta : delta;
+      });
+  }, [conversations, oldestFirst, search]);
 
   return (
-    <div className="flex-1 flex flex-col bg-[#1a1a1a] rounded-xl overflow-hidden">
-      {/* Error Display */}
-      {error && (
-        <div className="p-6 pb-0">
-          <div className="bg-red-500/5 border border-red-500/10 rounded-lg p-3">
-            <div className="flex items-center gap-2">
-              <AlertCircle size={14} className="text-red-400 flex-shrink-0" />
-              <span className="text-red-300 text-sm">{error}</span>
-            </div>
-          </div>
-        </div>
-      )}
+    <section className="glass-panel flex min-h-[520px] min-w-0 flex-1 flex-col overflow-hidden rounded-[26px]">
+      <div className="relative overflow-hidden border-b border-white/[0.07] px-5 py-6 sm:px-7">
+        <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-indigo-500/10 blur-3xl" />
+        <div className="relative">
+          <Link
+            href="/projects"
+            className="mb-5 inline-flex items-center gap-2 text-xs font-medium text-slate-500 transition hover:text-cyan-300"
+          >
+            <ArrowLeft size={13} /> All workspaces
+          </Link>
 
-      {/* Main Content */}
-      <div className="flex-1 p-6 overflow-y-auto">
-        <div className="max-w-4xl mx-auto">
-          {/* Project Header */}
-          <div className="flex items-center justify-between mb-8">
-            <div>
-              <h1 className="text-2xl font-medium text-gray-100 mb-1">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0 max-w-2xl">
+              <div className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-cyan-300/70">
+                <ShieldCheck size={12} /> Grounded knowledge workspace
+              </div>
+              <h1 className="truncate text-2xl font-semibold tracking-[-0.025em] text-slate-50" dir="auto">
                 {project.name}
               </h1>
-              {project.description && (
-                <p className="text-gray-400">{project.description}</p>
-              )}
+              <p className="mt-2 line-clamp-2 max-w-xl text-sm leading-6 text-slate-500" dir="auto">
+                {project.description || "Ask verifiable questions across the sources in this workspace."}
+              </p>
             </div>
 
             <button
+              type="button"
               onClick={onCreateNewChat}
               disabled={loading}
-              className="bg-white hover:bg-gray-100 disabled:bg-gray-600 disabled:text-gray-400 text-black px-4 py-2.5 rounded-lg flex items-center gap-2 transition-colors font-medium text-sm"
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-300 to-indigo-300 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg shadow-cyan-950/20 transition hover:-translate-y-0.5 disabled:translate-y-0 disabled:opacity-50"
             >
-              {loading ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-gray-400 border-t-gray-600 rounded-full animate-spin"></div>
-                  Creating...
-                </>
-              ) : (
-                <>
-                  <Plus size={16} />
-                  New conversation
-                </>
-              )}
+              <Plus size={16} /> {loading ? "Creating…" : "New conversation"}
             </button>
           </div>
 
-          {/* Conversations Section */}
-          <section className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-medium text-gray-200">
-                Conversations
-              </h2>
-              <span className="text-xs text-gray-400 bg-[#252525] px-2 py-1 rounded">
-                {conversations.length}
-              </span>
+          <div className="mt-6 flex flex-wrap gap-2">
+            <div className="inline-flex items-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.035] px-3 py-2 text-xs text-slate-400">
+              <FileStack size={14} className="text-cyan-300" />
+              <strong className="font-semibold text-slate-200">{documentCount}</strong> sources
             </div>
-
-            {!hasConversations ? (
-              <div className="text-center py-16">
-                <div className="w-12 h-12 bg-[#252525] border border-gray-700 rounded-lg mx-auto mb-6 flex items-center justify-center">
-                  <MessageSquare size={18} className="text-gray-400" />
-                </div>
-                <h3 className="text-lg font-medium text-gray-200 mb-3">
-                  No conversations yet
-                </h3>
-                <p className="text-gray-400 mb-8 max-w-md mx-auto leading-relaxed">
-                  Start your first conversation in this project to analyze
-                  documents and get insights from your AI assistant.
-                </p>
-                <button
-                  onClick={onCreateNewChat}
-                  disabled={loading}
-                  className="bg-white hover:bg-gray-100 disabled:bg-gray-600 disabled:text-gray-400 text-black px-6 py-3 rounded-lg transition-colors font-medium"
-                >
-                  {loading ? (
-                    <div className="flex items-center gap-2">
-                      <div className="w-4 h-4 border-2 border-gray-400 border-t-gray-600 rounded-full animate-spin"></div>
-                      Creating...
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-2">
-                      <Plus size={16} />
-                      Start first conversation
-                    </div>
-                  )}
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {conversations.map((chat) => (
-                  <div
-                    key={chat.id}
-                    onClick={() => onChatClick(chat.id)}
-                    className="group bg-[#202020] hover:bg-[#252525] border border-gray-800 hover:border-gray-700 rounded-lg p-4 transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-center gap-4">
-                      {/* Chat Icon */}
-                      <div className="w-8 h-8 bg-[#252525] border border-gray-700 rounded-lg flex items-center justify-center flex-shrink-0 group-hover:bg-[#2a2a2a] transition-colors">
-                        <MessageSquare
-                          size={14}
-                          className="text-gray-400 group-hover:text-gray-300"
-                        />
-                      </div>
-
-                      {/* Chat Info */}
-                      <div className="flex-1 min-w-0">
-                        <h3 className="font-medium text-gray-200 group-hover:text-white truncate transition-colors">
-                          {chat.title}
-                        </h3>
-                      </div>
-
-                      {/* Delete Button */}
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDeleteChat(chat.id);
-                        }}
-                        className="p-1.5 text-gray-500 hover:text-red-400 hover:bg-red-500/10 rounded transition-all duration-200 opacity-0 group-hover:opacity-100 cursor-pointer hover:scale-110"
-                        title="Delete chat"
-                      >
-                        <Trash2 size={12} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
+            <div className="inline-flex items-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.035] px-3 py-2 text-xs text-slate-400">
+              <MessageSquare size={14} className="text-indigo-300" />
+              <strong className="font-semibold text-slate-200">{conversations.length}</strong> conversations
+            </div>
+          </div>
         </div>
       </div>
-    </div>
+
+      {error && (
+        <div className="mx-5 mt-5 rounded-2xl border border-rose-400/20 bg-rose-400/[0.07] px-4 py-3 text-sm text-rose-200 sm:mx-7">
+          {error}
+        </div>
+      )}
+
+      <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-7">
+        <div className="mx-auto max-w-4xl">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+              Conversations
+            </h2>
+            {conversations.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setOldestFirst((current) => !current)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.035] px-2.5 py-1 text-[10px] text-slate-500 transition hover:border-cyan-300/20 hover:text-cyan-200"
+              >
+                <ArrowUpDown size={11} /> {oldestFirst ? "oldest first" : "newest first"}
+              </button>
+            )}
+          </div>
+
+          {conversations.length > 3 && (
+            <label className="relative mb-4 block">
+              <Search size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-600" />
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search conversations…"
+                className="w-full rounded-2xl border border-white/[0.08] bg-white/[0.025] py-3 pl-10 pr-4 text-sm text-slate-200 outline-none transition placeholder:text-slate-600 focus:border-cyan-300/25 focus:bg-white/[0.04]"
+              />
+            </label>
+          )}
+
+          {conversations.length === 0 ? (
+            <div className="flex min-h-[280px] items-center justify-center rounded-3xl border border-dashed border-white/[0.09] bg-white/[0.018] p-7 text-center">
+              <div className="max-w-md">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-indigo-300/15 bg-indigo-300/[0.07] text-indigo-200">
+                  <MessageSquare size={21} />
+                </div>
+                <h3 className="mt-5 text-lg font-semibold text-slate-100">Start with a grounded question</h3>
+                <p className="mt-2 text-sm leading-6 text-slate-500">
+                  Each answer can include exact page, section, row and chunk evidence from your uploaded sources.
+                </p>
+                <button
+                  type="button"
+                  onClick={onCreateNewChat}
+                  disabled={loading}
+                  className="mt-6 inline-flex items-center gap-2 rounded-xl border border-cyan-300/20 bg-cyan-300/[0.08] px-4 py-2.5 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-300/[0.13] disabled:opacity-50"
+                >
+                  <Plus size={15} /> Create first conversation
+                </button>
+              </div>
+            </div>
+          ) : visibleConversations.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-white/[0.09] bg-white/[0.018] px-5 py-12 text-center">
+              <Search size={20} className="mx-auto text-slate-600" />
+              <p className="mt-3 text-sm font-medium text-slate-300">No matching conversation</p>
+              <button type="button" onClick={() => setSearch("")} className="mt-2 text-xs text-cyan-300 hover:text-cyan-200">
+                Clear search
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {visibleConversations.map((chat, index) => (
+                <article
+                  key={chat.id}
+                  className="group relative overflow-hidden rounded-2xl border border-white/[0.075] bg-white/[0.025] transition hover:border-cyan-300/20 hover:bg-white/[0.045]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onChatClick(chat.id)}
+                    className="flex w-full items-center gap-4 p-4 pr-14 text-left"
+                    aria-label={`Open ${chat.title}`}
+                  >
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-indigo-300/15 bg-indigo-300/[0.07] text-indigo-200">
+                      <MessageSquare size={16} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-slate-200" dir="auto">
+                        {chat.title || `Conversation ${visibleConversations.length - index}`}
+                      </p>
+                      <p className="mt-1 text-[10px] text-slate-600">{formatDate(chat.created_at)}</p>
+                    </div>
+                    <ArrowRight size={15} className="mr-8 text-slate-700 transition group-hover:translate-x-0.5 group-hover:text-cyan-300" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteChat(chat.id)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-xl p-2 text-slate-700 opacity-0 transition hover:bg-rose-400/[0.08] hover:text-rose-300 focus:opacity-100 group-hover:opacity-100"
+                    aria-label={`Delete ${chat.title}`}
+                    title="Delete conversation"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }

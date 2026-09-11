@@ -122,10 +122,18 @@ function ProjectsPage() {
     void loadProjects();
   }, [loadProjects]);
 
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("new") !== "1") return;
+    setShowCreateModal(true);
+    url.searchParams.delete("new");
+    window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+  }, []);
+
   const filteredProjects = (projects || []).filter(
     (project) =>
       (project.name || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (project.description || "").toLowerCase().includes(searchQuery.toLowerCase())
+      (project.description || "").toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   if (loading) {

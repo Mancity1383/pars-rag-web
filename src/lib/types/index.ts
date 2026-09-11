@@ -144,6 +144,9 @@ export interface RetrievalDebugChunk {
 export interface RetrievalPlaygroundResult {
   name: string;
   configuration: Record<string, unknown>;
+  texts: string[];
+  images: string[];
+  tables: string[];
   citations: Citation[];
   debug: {
     elapsed_ms: number;
@@ -160,5 +163,40 @@ export interface RetrievalPlaygroundResult {
       final?: RetrievalDebugChunk[];
       retrieved?: RetrievalDebugChunk[];
     };
+  };
+}
+
+export interface ApiHealth {
+  status: string;
+  version: string;
+  uptime_seconds: number;
+}
+
+export interface ApiMetrics {
+  uptime_seconds: number;
+  active_requests: number;
+  requests: Array<{
+    route: string;
+    status: string;
+    count: number;
+  }>;
+  latency: Record<
+    string,
+    {
+      count: number;
+      avg_ms: number;
+      p95_ms: number;
+      max_ms: number;
+    }
+  >;
+  rag: {
+    runs?: number;
+    success?: number;
+    failed?: number;
+    citations?: number;
+    query_rewrite_runs?: number;
+    query_rewrite_applied?: number;
+    query_rewrite_fallback?: number;
+    query_rewrite_disabled?: number;
   };
 }

@@ -84,8 +84,22 @@ async function request<T>(
   }
 }
 
+async function requestRaw<T>(endpoint: string): Promise<T> {
+  try {
+    const response = await fetch(apiUrl(endpoint), {
+      method: "GET",
+      cache: "no-store",
+    });
+    if (!response.ok) throw await responseError(response);
+    return (await response.json()) as T;
+  } catch (reason) {
+    throw networkError(endpoint, reason);
+  }
+}
+
 export const apiClient = {
   get: <T>(endpoint: string) => request<T>("GET", endpoint),
+  getRaw: <T>(endpoint: string) => requestRaw<T>(endpoint),
   post: <T>(endpoint: string, data: unknown) =>
     request<T>("POST", endpoint, data),
   put: <T>(endpoint: string, data: unknown) =>

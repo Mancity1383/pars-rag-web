@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { MessageItem } from "./MessageItem";
 import { BidiText } from "./BidiText";
 import { RAGPipelineTracer, PipelineStageEvent } from "./RAGPipelineTracer";
-import { FileText, Search, ChevronDown, ChevronUp, Code, Database } from "lucide-react";
+import { FileText, Search, ChevronDown, ChevronUp, Code, Database, Sparkles } from "lucide-react";
 
 import { Citation, Message } from "@/lib/types";
 
@@ -13,7 +13,14 @@ interface MessageListProps {
   isStreaming?: boolean;
   agentStatus?: string;
   pipelineStages?: PipelineStageEvent[];
+  onSuggestedPrompt?: (prompt: string) => Promise<void>;
 }
+
+const SUGGESTED_PROMPTS = [
+  "مهم‌ترین نکات این منابع را با citation دقیق خلاصه کن.",
+  "اعداد، شاخص‌ها و جدول‌های مهم موجود در اسناد کدام‌اند؟",
+  "Which claims are supported by more than one source?",
+];
 
 export function MessageList({
   messages = [],
@@ -22,6 +29,7 @@ export function MessageList({
   isStreaming = false,
   agentStatus = "",
   pipelineStages = [],
+  onSuggestedPrompt,
 }: MessageListProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [expandedCitations, setExpandedCitations] = useState<Record<string, boolean>>({});
@@ -42,24 +50,41 @@ export function MessageList({
   }, [messages, streamingMessage, pipelineStages]);
 
   return (
-    <div className="flex-1 overflow-y-auto custom-scrollbar bg-[#1a1a1a]">
+    <div className="custom-scrollbar flex-1 overflow-y-auto bg-[#0d1219]/70">
       {messages.length === 0 && !isStreaming && !isLoading ? (
-        <div className="flex items-center justify-center h-full">
-          <div className="text-center text-gray-400 max-w-md mx-auto px-6">
-            <div className="w-12 h-12 bg-[#252525] border border-gray-700 rounded-lg mx-auto mb-6 flex items-center justify-center">
-              <FileText size={18} className="text-gray-400" />
+        <div className="soft-grid flex h-full items-center justify-center">
+          <div className="mx-auto max-w-xl px-6 text-center text-slate-400">
+            <div className="mx-auto mb-6 flex h-12 w-12 items-center justify-center rounded-xl border border-cyan-300/15 bg-cyan-300/[0.07]">
+              <FileText size={18} className="text-cyan-300" />
             </div>
-            <h3 className="text-lg font-medium text-gray-200 mb-3">
+            <h3 className="mb-3 text-lg font-medium text-slate-200">
               Start a conversation
             </h3>
-            <p className="text-gray-400 leading-relaxed">
+            <p className="leading-relaxed text-slate-400">
               Ask me anything about your documents and I&apos;ll help you find the
               answers.
             </p>
+            {onSuggestedPrompt && (
+              <div className="mt-6 grid gap-2 text-left sm:grid-cols-3">
+                {SUGGESTED_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => void onSuggestedPrompt(prompt)}
+                    disabled={isLoading}
+                    className="group rounded-2xl border border-white/[0.08] bg-white/[0.025] p-3 text-left text-xs leading-5 text-slate-400 transition hover:-translate-y-0.5 hover:border-cyan-300/20 hover:bg-cyan-300/[0.04] hover:text-slate-200 disabled:pointer-events-none disabled:opacity-45"
+                    dir="auto"
+                  >
+                    <Sparkles size={13} className="mb-2 text-cyan-300/70 transition group-hover:text-cyan-300" />
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       ) : (
-        <div className="max-w-4xl mx-auto px-6 py-8">
+        <div className="mx-auto max-w-4xl px-3 py-6 sm:px-6 sm:py-8">
           <div className="space-y-8">
             {messages.map((message) => {
               const isExpanded = !!expandedCitations[message.id];

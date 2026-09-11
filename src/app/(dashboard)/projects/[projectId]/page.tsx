@@ -204,11 +204,11 @@ function ProjectPage({ params }: ProjectPageProps) {
   const handleDocumentUpload = async (files: File[]) => {
     const outcomes = await Promise.allSettled(
       files.map(async (file) => {
-      try {
+        try {
           const uploadResult = await apiClient.uploadFile<ProjectDocument>(
-          `/api/projects/${projectId}/files/upload`,
-          file,
-        );
+            `/api/projects/${projectId}/files/upload`,
+            file,
+          );
           return uploadResult.data;
         } catch (reason) {
           toast.error(
@@ -347,11 +347,12 @@ function ProjectPage({ params }: ProjectPageProps) {
 
   return (
     <>
-      <div className="flex min-h-0 flex-1 bg-[#0d1117] gap-4 p-4 max-lg:flex-col overflow-hidden max-lg:overflow-y-auto">
+      <div className="soft-grid flex min-h-0 flex-1 gap-4 overflow-hidden p-3 max-lg:flex-col max-lg:overflow-y-auto sm:p-4 lg:p-5">
         <ConversationsList
           project={data.project}
           conversations={data.chats}
-          error={null}
+          documentCount={data.documents.length}
+          error={loadError}
           loading={isCreatingChat}
           onCreateNewChat={handleCreateNewChat}
           onChatClick={handleChatClick}

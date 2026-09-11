@@ -1,98 +1,98 @@
 "use client";
 
 import { useState } from "react";
-import { Send, Loader2 } from "lucide-react";
+import { Loader2, Send, Square } from "lucide-react";
 
 interface ChatInputProps {
   onSendMessage: (message: string) => Promise<void>;
+  onStop?: () => void;
   disabled?: boolean;
+  isGenerating?: boolean;
 }
 
 const MAX_MESSAGE_LENGTH = 20_000;
 
-export function ChatInput({ onSendMessage, disabled }: ChatInputProps) {
+export function ChatInput({
+  onSendMessage,
+  onStop,
+  disabled,
+  isGenerating = false,
+}: ChatInputProps) {
   const [message, setMessage] = useState("");
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (message.trim() && !disabled) {
-      await onSendMessage(message.trim());
-      setMessage("");
-    }
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const content = message.trim();
+    if (!content || disabled || isGenerating) return;
+    await onSendMessage(content);
+    setMessage("");
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSubmit(e);
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      void handleSubmit(event);
     }
   };
 
   return (
-    <div className="border-t border-gray-800 bg-[#1a1a1a] px-6 py-4">
-      <div className="max-w-4xl mx-auto">
-        <form onSubmit={handleSubmit} className="relative">
-          <div className="relative flex items-end bg-[#252525] border border-gray-700 rounded-lg hover:border-gray-600 focus-within:border-gray-600 transition-colors">
+    <div className="border-t border-white/[0.07] bg-[#10151d]/95 px-3 py-3 backdrop-blur-xl sm:px-6 sm:py-4">
+      <div className="mx-auto max-w-4xl">
+        <form onSubmit={handleSubmit}>
+          <div className="group relative flex items-end overflow-hidden rounded-2xl border border-white/[0.09] bg-white/[0.045] shadow-[0_16px_55px_rgba(0,0,0,0.22)] transition focus-within:border-cyan-400/35 focus-within:bg-white/[0.06]">
             <textarea
               value={message}
-              onChange={(e) => setMessage(e.target.value)}
+              onChange={(event) => setMessage(event.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Ask me anything about your documents..."
-              disabled={disabled}
+              placeholder="Ask about your documents, tables, or data…"
+              disabled={disabled || isGenerating}
               maxLength={MAX_MESSAGE_LENGTH}
               aria-label="Message"
               rows={1}
-              className="flex-1 resize-none border-0 bg-transparent px-4 py-3 text-gray-200 placeholder-gray-400 focus:outline-none focus:ring-0 disabled:opacity-50 min-h-[48px] max-h-32 overflow-y-auto"
-              style={{
-                height: "auto",
-                minHeight: "48px",
-              }}
-              onInput={(e) => {
-                const target = e.target as HTMLTextAreaElement;
+              className="min-h-[54px] max-h-36 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-4 py-4 text-sm leading-6 text-slate-100 outline-none placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-55 sm:px-5"
+              onInput={(event) => {
+                const target = event.target as HTMLTextAreaElement;
                 target.style.height = "auto";
-                target.style.height = Math.min(target.scrollHeight, 128) + "px";
+                target.style.height = `${Math.min(target.scrollHeight, 144)}px`;
               }}
             />
 
-            {/* Send Button */}
-            <div className="flex items-end p-2">
-              <button
-                type="submit"
-                disabled={disabled || !message.trim()}
-                aria-label="Send message"
-                className="flex items-center justify-center w-8 h-8 bg-white hover:bg-gray-100 disabled:bg-gray-600 disabled:cursor-not-allowed text-black disabled:text-gray-400 rounded-lg transition-colors"
-              >
-                {disabled ? (
-                  <Loader2 size={14} className="animate-spin" />
-                ) : (
-                  <Send size={14} />
-                )}
-              </button>
+            <div className="p-2.5">
+              {isGenerating ? (
+                <button
+                  type="button"
+                  onClick={onStop}
+                  aria-label="Stop generating"
+                  title="Stop generating"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-rose-300/15 bg-rose-400/10 text-rose-200 transition hover:bg-rose-400/20"
+                >
+                  <Square size={13} fill="currentColor" />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={disabled || !message.trim()}
+                  aria-label="Send message"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-300 to-sky-500 text-slate-950 shadow-[0_8px_24px_rgba(34,211,238,0.2)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:from-slate-700 disabled:to-slate-700 disabled:text-slate-500 disabled:shadow-none"
+                >
+                  {disabled ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
+                </button>
+              )}
             </div>
           </div>
 
-          {/* Hint Text */}
-          <div className="flex items-center justify-between mt-3 px-2">
-            <p className="text-xs text-gray-500">
-              Press{" "}
-              <kbd className="px-1 py-0.5 bg-[#252525] border border-gray-700 rounded text-gray-400 text-xs">
-                Enter
-              </kbd>{" "}
-              to send,{" "}
-              <kbd className="px-1 py-0.5 bg-[#252525] border border-gray-700 rounded text-gray-400 text-xs">
-                Shift
-              </kbd>{" "}
-              +{" "}
-              <kbd className="px-1 py-0.5 bg-[#252525] border border-gray-700 rounded text-gray-400 text-xs">
-                Enter
-              </kbd>{" "}
-              for new line
+          <div className="mt-2 flex items-center justify-between gap-3 px-1 text-[11px] text-slate-600">
+            <p className="hidden sm:block">
+              <kbd className="rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 text-slate-500">Enter</kbd>
+              {" "}to send · {" "}
+              <kbd className="rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 text-slate-500">Shift + Enter</kbd>
+              {" "}for a new line
             </p>
-            {message.length > 0 && (
-              <p className="text-xs text-gray-500">
-                {message.length.toLocaleString()} / {MAX_MESSAGE_LENGTH.toLocaleString()} characters
-              </p>
-            )}
+            <p className="ml-auto tabular-nums">
+              {message.length > 0
+                ? `${message.length.toLocaleString()} / ${MAX_MESSAGE_LENGTH.toLocaleString()}`
+                : "Answers are grounded in indexed sources"}
+            </p>
           </div>
         </form>
       </div>

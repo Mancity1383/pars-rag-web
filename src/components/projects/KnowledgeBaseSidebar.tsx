@@ -14,15 +14,23 @@ import {
   Info,
   FlaskConical,
   Image as ImageIcon,
+  CheckCircle2,
+  SlidersHorizontal,
+  Search,
 } from "lucide-react";
 import { ProjectSettings, ProjectDocument } from "@/lib/types";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { ProcessingPipeline } from "./ProcessingPipeline";
 import { RetrievalPlayground } from "./RetrievalPlayground";
 
 // Constants
 const STRATEGY_OPTIONS = [
+  {
+    value: "basic",
+    label: "Basic Hybrid",
+    description: "Single-query vector and keyword baseline",
+  },
   {
     value: "vector",
     label: "Vector Search",
@@ -241,19 +249,68 @@ export function KnowledgeBaseSidebar({
 }: KnowledgeBaseSidebarProps) {
   const [urlInput, setUrlInput] = useState("");
   const [isAddingUrl, setIsAddingUrl] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [sourceQuery, setSourceQuery] = useState("");
+  const [sourceStatus, setSourceStatus] = useState<
+    "all" | "completed" | "processing" | "failed"
+  >("all");
+
+  const visibleDocuments = useMemo(() => {
+    const needle = sourceQuery.trim().toLocaleLowerCase();
+    return [...projectDocuments]
+      .filter((document) => {
+        const status = document.processing_status || "processing";
+        const statusMatches =
+          sourceStatus === "all" ||
+          (sourceStatus === "processing"
+            ? !["completed", "failed"].includes(status)
+            : status === sourceStatus);
+        if (!statusMatches) return false;
+        if (!needle) return true;
+        return [
+          documentUtils.getDisplayName(document),
+          document.file_type,
+          document.source_type,
+        ].some((value) => value?.toLocaleLowerCase().includes(needle));
+      })
+      .sort(
+        (left, right) =>
+          new Date(right.created_at).getTime() - new Date(left.created_at).getTime(),
+      );
+  }, [projectDocuments, sourceQuery, sourceStatus]);
+
+  const sourceCounts = useMemo(
+    () => ({
+      all: projectDocuments.length,
+      completed: projectDocuments.filter((item) => item.processing_status === "completed").length,
+      failed: projectDocuments.filter((item) => item.processing_status === "failed").length,
+      processing: projectDocuments.filter(
+        (item) => !["completed", "failed"].includes(item.processing_status || "processing"),
+      ).length,
+    }),
+    [projectDocuments],
+  );
+
+  const uploadAcceptedFiles = async (files: File[]) => {
+    const accepted = files.filter((file) => {
+      const isImage = file.type.startsWith("image/");
+      if (isImage && file.size > 25_000_000) {
+        toast.error(`${file.name}: images must be 25 MB or smaller`);
+        return false;
+      }
+      return true;
+    });
+    if (accepted.length === 0) return;
+    setIsUploading(true);
+    try {
+      await onDocumentUpload(accepted);
+    } finally {
+      setIsUploading(false);
+    }
+  };
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
-    onDropAccepted: (files) => {
-      const accepted = files.filter((file) => {
-        const isImage = file.type.startsWith("image/");
-        if (isImage && file.size > 25_000_000) {
-          toast.error(`${file.name}: images must be 25 MB or smaller`);
-          return false;
-        }
-        return true;
-      });
-      if (accepted.length > 0) void onDocumentUpload(accepted);
-    },
+    onDropAccepted: (files) => void uploadAcceptedFiles(files),
     onDropRejected: (rejections: FileRejection[]) => {
       for (const rejection of rejections) {
         const reason = rejection.errors[0]?.message ?? "unsupported file";
@@ -286,6 +343,7 @@ export function KnowledgeBaseSidebar({
     },
     maxSize: 100_000_000,
     multiple: true,
+    disabled: isUploading,
   });
 
   const handleUrlSubmit = async (e: React.FormEvent) => {
@@ -315,23 +373,51 @@ export function KnowledgeBaseSidebar({
   };
 
   const isMultiQuery = projectSettings?.rag_strategy?.includes("multi-query");
-  const isHybrid = projectSettings?.rag_strategy?.includes("hybrid");
+  const isHybrid =
+    projectSettings?.rag_strategy === "basic" ||
+    projectSettings?.rag_strategy?.includes("hybrid");
   const isEmbeddingLocked = projectDocuments.length > 0;
 
+  const updateMetadataFilter = (key: string, value: string) => {
+    if (!projectSettings) return;
+    onUpdateSettings({
+      metadata_filters: {
+        ...projectSettings.metadata_filters,
+        [key]: value ? [value] : [],
+      },
+    });
+  };
+
+  const toggleCrossLanguageTarget = (language: "fa" | "en") => {
+    if (!projectSettings) return;
+    const current = projectSettings.cross_language_targets ?? [];
+    onUpdateSettings({
+      cross_language_targets: current.includes(language)
+        ? current.filter((item) => item !== language)
+        : [...current, language],
+    });
+  };
+
   return (
-    <div className="w-80 max-lg:w-full max-lg:min-h-[70vh] bg-[#1a1a1a] border border-gray-700 h-full flex flex-col rounded-xl">
+    <aside className="glass-panel flex h-full w-[25rem] shrink-0 flex-col overflow-hidden rounded-[26px] max-lg:min-h-[72vh] max-lg:w-full 2xl:w-[28rem]">
       {/* Header */}
-      <div className="p-4 border-b border-gray-700">
+      <div className="relative border-b border-white/[0.07] p-5">
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-cyan-400/[0.04] to-indigo-400/[0.06]" />
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-medium text-gray-100 flex items-center gap-2">
-            <div className="w-6 h-6 bg-blue-500/20 border border-blue-500/30 rounded-md flex items-center justify-center">
-              <FileText size={14} className="text-blue-400" />
+          <h2 className="relative flex items-center gap-3 text-base font-semibold text-slate-100">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-300/15 bg-cyan-300/[0.07]">
+              <FileText size={16} className="text-cyan-300" />
             </div>
-            Knowledge Base
+            <span>
+              Knowledge Base
+              <span className="mt-0.5 block text-[10px] font-normal text-slate-600">
+                Sources, retrieval and ingestion
+              </span>
+            </span>
           </h2>
           <button
             onClick={() => onSetActiveTab("documents")}
-            className="p-2 text-gray-400 hover:text-gray-300 hover:bg-[#2a2a2a] rounded-md transition-colors"
+            className="relative rounded-xl border border-white/[0.07] bg-white/[0.035] p-2 text-slate-500 transition hover:border-cyan-300/20 hover:text-cyan-300"
             title="Add documents"
           >
             <Plus size={16} />
@@ -340,7 +426,7 @@ export function KnowledgeBaseSidebar({
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-gray-700 bg-[#1e1e1e]">
+      <div className="flex border-b border-white/[0.07] bg-black/10 px-2 pt-2">
         {[
           {
             id: "documents",
@@ -363,10 +449,10 @@ export function KnowledgeBaseSidebar({
           <button
             key={tab.id}
             onClick={() => onSetActiveTab(tab.id as "documents" | "playground" | "settings")}
-            className={`flex-1 py-3 px-4 text-sm font-medium border-b-2 transition-all duration-200 flex items-center justify-center gap-2 ${
+            className={`flex flex-1 items-center justify-center gap-2 rounded-t-xl border-b-2 px-2 py-3 text-xs font-medium transition-all duration-200 ${
               activeTab === tab.id
-                ? "border-blue-400 text-blue-400 bg-blue-500/5"
-                : "border-transparent text-gray-400 hover:text-gray-300 hover:bg-[#2a2a2a]"
+                ? "border-cyan-300 bg-cyan-300/[0.06] text-cyan-200"
+                : "border-transparent text-slate-500 hover:bg-white/[0.03] hover:text-slate-300"
             }`}
           >
             <tab.icon size={14} />
@@ -392,37 +478,48 @@ export function KnowledgeBaseSidebar({
       {/* Content */}
       <div className="flex-1 overflow-hidden">
         {activeTab === "documents" ? (
-          <div className="p-6 space-y-8 bg-[#1a1a1a] text-white h-full overflow-y-auto custom-scrollbar">
+          <div className="custom-scrollbar h-full space-y-7 overflow-y-auto bg-transparent p-5 text-white">
             {/* Upload Section */}
             <section className="space-y-6">
-              <h3 className="text-sm font-medium text-gray-200">Add Sources</h3>
+              <div>
+                <h3 className="text-sm font-semibold text-slate-200">Add sources</h3>
+                <p className="mt-1 text-[11px] text-slate-600">Files are processed by the backend ingestion pipeline.</p>
+              </div>
 
               {/* File Upload */}
               <div
                 {...getRootProps()}
-                className={`border border-dashed rounded-lg p-6 text-center transition-colors cursor-pointer ${
+                className={`rounded-2xl border border-dashed p-6 text-center transition-all ${
                   isDragActive
-                    ? "border-gray-600 bg-[#252525]"
-                    : "border-gray-700 hover:border-gray-600 bg-[#202020] hover:bg-[#252525]"
-                }`}
+                    ? "border-cyan-300/50 bg-cyan-300/[0.08]"
+                    : "border-white/[0.12] bg-white/[0.025] hover:border-cyan-300/25 hover:bg-cyan-300/[0.035]"
+                } ${isUploading ? "cursor-wait opacity-70" : "cursor-pointer"}`}
               >
                 <input {...getInputProps()} />
                 <div className="flex flex-col items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-[#252525] border border-gray-700 flex items-center justify-center">
-                    <Upload className="h-5 w-5 text-gray-400" />
+                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-cyan-300/15 bg-gradient-to-br from-cyan-300/[0.08] to-indigo-300/[0.08]">
+                    {isUploading ? (
+                      <Loader2 className="h-5 w-5 animate-spin text-cyan-300" />
+                    ) : (
+                      <Upload className="h-5 w-5 text-cyan-300" />
+                    )}
                   </div>
                   <div>
                     <p className="text-sm text-gray-200 font-medium">
-                      {isDragActive
+                      {isUploading
+                        ? "Uploading sources…"
+                        : isDragActive
                         ? "Drop files here"
                         : "Drop files or click to upload"}
                     </p>
                     <p className="text-xs text-gray-400 mt-1">
-                      {isDragActive
+                      {isUploading
+                        ? "Please keep this page open"
+                        : isDragActive
                         ? "Release to upload"
                         : "PDF, Office, text, HTML, JSON and images"}
                     </p>
-                    {!isDragActive && (
+                    {!isDragActive && !isUploading && (
                       <p className="text-[10px] text-gray-500 mt-1">
                         Documents up to 100 MB · images up to 25 MB
                       </p>
@@ -450,13 +547,13 @@ export function KnowledgeBaseSidebar({
                     value={urlInput}
                     onChange={(e) => setUrlInput(e.target.value)}
                     disabled={isAddingUrl}
-                    className="w-full pl-10 pr-4 py-3 bg-[#252525] border border-gray-700 rounded-lg focus:outline-none focus:border-gray-600 disabled:opacity-50 text-sm text-gray-100 placeholder:text-gray-400 transition-colors"
+                    className="w-full rounded-xl border border-white/[0.09] bg-white/[0.035] py-3 pl-10 pr-4 text-sm text-slate-100 outline-none transition placeholder:text-slate-600 focus:border-cyan-300/25 disabled:opacity-50"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={!urlInput.trim() || isAddingUrl}
-                  className="w-full px-4 py-3 bg-white hover:bg-gray-100 disabled:bg-gray-600 disabled:cursor-not-allowed text-black disabled:text-gray-400 rounded-lg transition-colors text-sm font-medium flex items-center justify-center gap-2"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-cyan-300/20 bg-cyan-300/[0.08] px-4 py-3 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-300/[0.13] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {isAddingUrl ? (
                     <>
@@ -478,11 +575,47 @@ export function KnowledgeBaseSidebar({
             {/* Documents List */}
             <section className="space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-medium text-gray-200">Sources</h3>
-                <span className="text-xs text-gray-400 bg-[#252525] px-2 py-1 rounded">
+                <h3 className="text-sm font-semibold text-slate-200">Sources</h3>
+                <span className="rounded-full border border-white/[0.07] bg-white/[0.035] px-2.5 py-1 text-[10px] text-slate-500">
                   {projectDocuments.length}
                 </span>
               </div>
+
+              {projectDocuments.length > 0 && (
+                <div className="space-y-3">
+                  <label className="relative block">
+                    <Search size={13} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-600" />
+                    <input
+                      type="search"
+                      value={sourceQuery}
+                      onChange={(event) => setSourceQuery(event.target.value)}
+                      placeholder="Search sources…"
+                      className="w-full rounded-xl border border-white/[0.08] bg-white/[0.025] py-2.5 pl-9 pr-3 text-xs text-slate-200 outline-none transition placeholder:text-slate-600 focus:border-cyan-300/25"
+                    />
+                  </label>
+                  <div className="flex gap-1 overflow-x-auto pb-1">
+                    {([
+                      ["all", "All"],
+                      ["completed", "Ready"],
+                      ["processing", "Processing"],
+                      ["failed", "Failed"],
+                    ] as const).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setSourceStatus(value)}
+                        className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] transition ${
+                          sourceStatus === value
+                            ? "border-cyan-300/25 bg-cyan-300/[0.09] text-cyan-200"
+                            : "border-white/[0.07] text-slate-600 hover:text-slate-300"
+                        }`}
+                      >
+                        {label} · {sourceCounts[value]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {projectDocuments.length === 0 ? (
                 <div className="text-center py-12">
@@ -496,27 +629,44 @@ export function KnowledgeBaseSidebar({
                     Upload files or add websites to get started
                   </p>
                 </div>
+              ) : visibleDocuments.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-white/[0.09] bg-white/[0.018] px-4 py-9 text-center">
+                  <Search size={18} className="mx-auto text-slate-600" />
+                  <p className="mt-3 text-xs font-medium text-slate-300">No matching source</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSourceQuery("");
+                      setSourceStatus("all");
+                    }}
+                    className="mt-2 text-[11px] text-cyan-300 hover:text-cyan-200"
+                  >
+                    Clear filters
+                  </button>
+                </div>
               ) : (
                 <div className="space-y-2">
-                  {[...projectDocuments]
-                    .sort(
-                      (a, b) =>
-                        new Date(b.created_at).getTime() -
-                        new Date(a.created_at).getTime()
-                    )
-                    .map((doc) => (
+                  {visibleDocuments.map((doc) => (
                       <div
                         key={doc.id}
                         onClick={() => onOpenDocument(doc.id)}
-                        className="group bg-[#202020] hover:bg-[#252525] border border-gray-800 hover:border-gray-700 rounded-lg p-3 transition-colors cursor-pointer"
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            onOpenDocument(doc.id);
+                          }
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        className="group cursor-pointer rounded-2xl border border-white/[0.075] bg-white/[0.025] p-3.5 transition hover:border-cyan-300/20 hover:bg-white/[0.045]"
                       >
-                        <div className="flex items-center gap-3">
-                          <div className="flex-shrink-0 w-7 h-7 bg-[#252525] border border-gray-700 rounded-md flex items-center justify-center">
+                        <div className="flex items-start gap-3">
+                          <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl border border-cyan-300/10 bg-cyan-300/[0.05]">
                             {documentUtils.getIcon(doc)}
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between gap-2">
-                              <h4 className="text-sm font-medium text-gray-200 truncate group-hover:text-white transition-colors">
+                              <h4 className="truncate text-sm font-semibold text-slate-200 transition-colors group-hover:text-white" dir="auto">
                                 {documentUtils.getDisplayName(doc)}
                               </h4>
                               <button
@@ -524,27 +674,31 @@ export function KnowledgeBaseSidebar({
                                   e.stopPropagation();
                                   onDocumentDelete(doc.id);
                                 }}
-                                className="p-1 text-gray-500 hover:text-gray-300 hover:bg-[#2a2a2a] rounded transition-colors opacity-0 group-hover:opacity-100 cursor-pointer"
+                                className="cursor-pointer rounded-lg p-1.5 text-slate-600 opacity-0 transition hover:bg-rose-400/[0.08] hover:text-rose-300 focus:opacity-100 group-hover:opacity-100"
                                 title="Delete source"
                               >
                                 <Trash2 size={12} />
                               </button>
                             </div>
-                            <div className="flex items-center justify-between mt-1">
-                              <div className="flex items-center gap-2 text-xs text-gray-500">
+                            <div className="mt-1.5 flex items-center justify-between gap-2">
+                              <div className="flex min-w-0 items-center gap-2 text-[10px] text-slate-600">
                                 <span>{documentUtils.getSize(doc)}</span>
                                 <span>•</span>
                                 <span>
                                   {documentUtils.formatTimeAgo(doc.created_at)}
                                 </span>
                               </div>
-                              {doc.processing_status &&
-                                doc.processing_status !== "completed" && (
-                                  <div className="mt-2.5 pt-2 border-t border-gray-800">
-                                    <ProcessingPipeline document={doc} compact={true} />
-                                  </div>
-                                )}
+                              {doc.processing_status === "completed" && (
+                                <span className="inline-flex shrink-0 items-center gap-1 text-[10px] text-emerald-400">
+                                  <CheckCircle2 size={11} /> Ready
+                                </span>
+                              )}
                             </div>
+                            {doc.processing_status && doc.processing_status !== "completed" && (
+                              <div className="mt-3 border-t border-white/[0.06] pt-2.5">
+                                <ProcessingPipeline document={doc} compact />
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -556,7 +710,16 @@ export function KnowledgeBaseSidebar({
         ) : activeTab === "playground" ? (
           <RetrievalPlayground projectId={projectId} settings={projectSettings} />
         ) : (
-          <div className="p-6 space-y-8 bg-[#1a1a1a] text-white h-full overflow-y-auto custom-scrollbar">
+          <div className="custom-scrollbar h-full space-y-8 overflow-y-auto bg-transparent p-5 text-white">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-300/15 bg-indigo-300/[0.07] text-indigo-200">
+                <SlidersHorizontal size={16} />
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold text-slate-200">Retrieval configuration</h3>
+                <p className="mt-0.5 text-[10px] text-slate-600">Changes apply after you save them.</p>
+              </div>
+            </div>
             {/* Status Alerts */}
             {settingsError && (
               <StatusAlert type="error" message={settingsError} />
@@ -683,7 +846,7 @@ export function KnowledgeBaseSidebar({
                   <SliderField
                     label="Similarity Threshold"
                     value={projectSettings.similarity_threshold}
-                    min={0.0}
+                    min={-1.0}
                     max={1.0}
                     step={0.05}
                     onChange={(e) =>
@@ -806,23 +969,41 @@ export function KnowledgeBaseSidebar({
                     ["TOC hierarchy", "toc_hierarchy_enabled"],
                     ["Context-aware follow-up questions", "history_query_rewrite_enabled"],
                   ].map(([label, key]) => (
-                    <label key={key} className="flex items-center justify-between text-sm text-gray-300">
+                    <label key={key} className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-white/[0.025] px-3 py-2.5 text-sm text-slate-300">
                       <span>{label}</span>
-                      <input type="checkbox"
+                      <input
+                        type="checkbox"
                         checked={Boolean(projectSettings[key as keyof ProjectSettings])}
                         onChange={(event) => onUpdateSettings({ [key]: event.target.checked } as Partial<ProjectSettings>)}
                         disabled={settingsLoading}
+                        className="h-4 w-4 accent-cyan-400"
                       />
                     </label>
                   ))}
                   {projectSettings.cross_language_enabled && (
-                    <label className="block text-xs text-gray-400">Target languages
-                      <select multiple value={projectSettings.cross_language_targets ?? []}
-                        onChange={(event) => onUpdateSettings({ cross_language_targets: Array.from(event.target.selectedOptions).map((option) => option.value as "fa" | "en") })}
-                        className="mt-2 w-full rounded border border-gray-700 bg-[#252525] p-2">
-                        <option value="fa">Persian</option><option value="en">English</option>
-                      </select>
-                    </label>
+                    <div className="rounded-xl border border-cyan-300/15 bg-cyan-300/[0.035] p-3">
+                      <p className="text-xs text-slate-400">Expansion targets</p>
+                      <div className="mt-2 grid grid-cols-2 gap-2">
+                        {(["fa", "en"] as const).map((language) => {
+                          const selected = projectSettings.cross_language_targets?.includes(language);
+                          return (
+                            <button
+                              type="button"
+                              key={language}
+                              onClick={() => toggleCrossLanguageTarget(language)}
+                              className={`rounded-lg border px-3 py-2 text-xs font-medium transition ${
+                                selected
+                                  ? "border-cyan-300/30 bg-cyan-300/10 text-cyan-100"
+                                  : "border-white/[0.07] bg-black/10 text-slate-500 hover:text-slate-300"
+                              }`}
+                              aria-pressed={selected}
+                            >
+                              {language === "fa" ? "Persian · فارسی" : "English"}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   )}
                   {projectSettings.auto_enrichment_enabled && (
                     <div className="grid grid-cols-2 gap-3">
@@ -846,6 +1027,58 @@ export function KnowledgeBaseSidebar({
                     </div>
                   )}
                   <p className="text-xs text-gray-500">Auto enrichment affects newly indexed chunks. Existing chunks require re-indexing.</p>
+                </section>
+
+                <hr className="border-gray-800" />
+
+                <section className="space-y-4">
+                  <div>
+                    <h3 className="text-sm font-medium text-gray-200">Persistent retrieval filters</h3>
+                    <p className="mt-1 text-xs leading-5 text-slate-500">
+                      Restrict normal chat retrieval. Leave these at Any unless the workspace needs a permanent scope.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <label className="text-slate-500">
+                      Language
+                      <select
+                        value={String((projectSettings.metadata_filters.languages as string[] | undefined)?.[0] ?? "")}
+                        onChange={(event) => updateMetadataFilter("languages", event.target.value)}
+                        className="mt-1.5 w-full rounded-xl border border-white/[0.09] bg-[#121a29] p-2.5 text-slate-200"
+                      >
+                        <option value="">Any</option>
+                        <option value="fa">Persian</option>
+                        <option value="en">English</option>
+                        <option value="mixed">Mixed</option>
+                      </select>
+                    </label>
+                    <label className="text-slate-500">
+                      Content
+                      <select
+                        value={String((projectSettings.metadata_filters.content_types as string[] | undefined)?.[0] ?? "")}
+                        onChange={(event) => updateMetadataFilter("content_types", event.target.value)}
+                        className="mt-1.5 w-full rounded-xl border border-white/[0.09] bg-[#121a29] p-2.5 text-slate-200"
+                      >
+                        <option value="">Any</option>
+                        <option value="text">Text</option>
+                        <option value="table">Table</option>
+                        <option value="image">Image</option>
+                        <option value="code">Code</option>
+                      </select>
+                    </label>
+                  </div>
+                  <label className="block text-xs text-slate-500">
+                    Source
+                    <select
+                      value={String((projectSettings.metadata_filters.source_types as string[] | undefined)?.[0] ?? "")}
+                      onChange={(event) => updateMetadataFilter("source_types", event.target.value)}
+                      className="mt-1.5 w-full rounded-xl border border-white/[0.09] bg-[#121a29] p-2.5 text-slate-200"
+                    >
+                      <option value="">Any source</option>
+                      <option value="file">Uploaded files</option>
+                      <option value="url">Web pages</option>
+                    </select>
+                  </label>
                 </section>
 
                 <hr className="border-gray-800" />
@@ -924,6 +1157,6 @@ export function KnowledgeBaseSidebar({
           </div>
         )}
       </div>
-    </div>
+    </aside>
   );
 }

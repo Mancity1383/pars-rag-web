@@ -9,14 +9,18 @@
 
 ## امکانات
 
-- ایجاد، ویرایش و حذف پروژه‌های پایگاه دانش
+- ایجاد و حذف پروژه‌های پایگاه دانش
 - بارگذاری مستقیم فایل در storage محلی backend و افزودن URL
 - نمایش زندهٔ وضعیت ingestion و خطای پردازش
 - مشاهده، جست‌وجو و ویرایش chunkهای هر سند
 - تعیین اولویت سند در retrieval
-- انتخاب راهبردهای `vector`، `hybrid` و multi-query
-- playground برای مشاهدهٔ نتایج واقعی retrieval و امتیازها
-- پاسخ streaming از طریق SSE، همراه citation و نمایش مراحل RAG
+- انتخاب راهبردهای `basic`، `vector`، `hybrid` و multi-query و تنظیم فیلترها
+- انتخاب حالت OCR تصویر و قابلیت‌های cross-language، TOC و history rewrite
+- playground برای مقایسهٔ تنظیمات، backendهای Vector/HNSW و `bm25s`
+- پاسخ streaming قابل توقف، citation سطح claim و جزئیات Text-to-SQL
+- جست‌وجو و فیلتر منابع و گفتگوها بر اساس نام، زمان و وضعیت پردازش
+- سؤال‌های پیشنهادی، کپی پاسخ و خروجی کامل گفتگو با فرمت Markdown
+- نمایش وضعیت سلامت API و آمار اجرای RAG در sidebar
 - پشتیبانی رابط از متن فارسی/انگلیسی و محتوای RTL
 - اجرای production به‌صورت standalone یا Docker
 
@@ -28,7 +32,7 @@ flowchart LR
     W -->|Projects, files, chunks, retrieval| A[Pars RAG API]
     W -->|SSE chat stream| A
     A --> D[(Oracle + Vector/Text indexes)]
-    A --> R[(Redis / ingestion worker)]
+    A --> R[Inline or worker ingestion]
     A --> M[Embedding, reranker, NLI, LLM]
 ```
 
@@ -48,8 +52,8 @@ flowchart LR
 
 ```powershell
 cd ..\pars-rag-api
-py -3.12 scripts/bootstrap.py --profile dev --models all
-docker compose up -d redis
+py -3.12 scripts/bootstrap.py --profile standard --models required
+notepad .env
 .\scripts\run.ps1 -Mode oracle
 .\scripts\run.ps1 -Mode api -Reload
 ```
